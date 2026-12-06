@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="id">
+<head>
+<title>Lagu Tak Tersampaikan</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: kolom form di kiri + kartu pratinjau menempel di kanan, lalu dinding pesan berupa grid kartu "single" lagu. */
+:root {
+  --bg: #eceef6;
+  --surface: #ffffff;
+  --surface-2: #e3e6f2;
+  --fg: #161a3a;
+  --muted: #5a5f82;
+  --line: #cdd2e6;
+  --accent: #d92d63;
+  --accent-ink: #ffffff;
+  --disc: #1b1f45;
+  --disc-groove: #2b3066;
+  --ok: #1f7a55;
+  --warn: #9a5b00;
+  --f-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+  --f-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11132b; --surface: #1a1d3f; --surface-2: #23275a; --fg: #eceefc; --muted: #a2a8d6;
+    --line: #333872; --accent: #ff5c8a; --accent-ink: #1a0a12; --disc: #0a0b1c; --disc-groove: #2a2f66;
+    --ok: #62d3a1; --warn: #f0b45a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11132b; --surface: #1a1d3f; --surface-2: #23275a; --fg: #eceefc; --muted: #a2a8d6;
+  --line: #333872; --accent: #ff5c8a; --accent-ink: #1a0a12; --disc: #0a0b1c; --disc-groove: #2a2f66;
+  --ok: #62d3a1; --warn: #f0b45a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 16px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; }
+header { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; max-width: 640px; }
+.kicker { font-family: var(--f-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(2.2rem, 7vw, 3.8rem); line-height: 1; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+.lede { color: var(--muted); font-size: 1.05rem; margin: 0; max-width: 52ch; }
+.studio { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 800px) { .studio { grid-template-columns: minmax(0, 1fr); } }
+form { display: flex; flex-direction: column; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+label { font-weight: 600; font-size: 14px; }
+.hint { font-weight: 400; color: var(--muted); }
+input, textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; width: 100%; min-width: 0;
+}
+textarea { resize: vertical; min-height: 120px; }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 480px) { .row2 { grid-template-columns: minmax(0, 1fr); } }
+.count { font-family: var(--f-mono); font-size: 12px; color: var(--muted); align-self: flex-end; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button {
+  font: inherit; font-weight: 600; border-radius: 999px; padding: 11px 22px; cursor: pointer; border: 1px solid transparent;
+}
+.primary { background: var(--accent); color: var(--accent-ink); }
+.primary:disabled { opacity: .55; cursor: default; }
+.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
+.ghost:hover { background: var(--surface-2); }
+.status { font-size: 14px; min-height: 1.4em; margin: 0; }
+.status.ok { color: var(--ok); } .status.warn { color: var(--warn); }
+.preview { position: sticky; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+@media (max-width: 800px) { .preview { position: static; } }
+.preview h2, .wall h2 { font-family: var(--f-display); font-size: 1.1rem; margin: 0; }
+.eg { font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+/* kartu pesan */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.card .top { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--surface-2); min-width: 0; }
+.disc { flex: none; width: 56px; height: 56px; }
+.disc svg { width: 100%; height: 100%; display: block; animation: spin 7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .disc svg { animation: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.song { min-width: 0; }
+.song b { display: block; font-family: var(--f-display); font-size: 1.05rem; line-height: 1.2; overflow-wrap: anywhere; }
+.song span { font-family: var(--f-mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.card .body { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.to { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.02rem; }
+.meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.mini { font-size: 12px; padding: 4px 12px; }
+/* tautan musik */
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.linkbtn { display: inline-block; text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; font-weight: 600; }
+.linkbtn:hover { background: var(--surface-2); }
+.links .primary.mini { padding: 4px 14px; }
+.player { margin-top: 2px; }
+.frame { width: 100%; border: 0; border-radius: 12px; display: block; background: var(--surface-2); }
+.frame.yt { aspect-ratio: 16 / 9; }
+.frame.sp { height: 152px; }
+/* dinding */
+.wall { margin-top: 48px; display: flex; flex-direction: column; gap: 16px; }
+.wallhead { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end; }
+.wallhead .field { width: min(100%, 320px); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.empty { border: 1px dashed var(--line); border-radius: 14px; padding: 28px 20px; color: var(--muted); text-align: center; }
+.note { color: var(--muted); font-size: 14px; margin: 0; }
+footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <span class="kicker">Send the Song</span>
+    <h1>Lagu Tak Tersampaikan</h1>
+    <p class="lede">Tulis kata-kata yang belum sempat kamu ucapkan, pilih lagu yang mewakilinya, lalu kirim. Tanpa nama pengirim.</p>
+  </header>
+
+  <div class="studio">
+    <form id="form" autocomplete="off">
+      <div class="field">
+        <label for="to">Untuk siapa? <span class="hint">(nama atau panggilan)</span></label>
+        <input id="to" maxlength="40" placeholder="mis. Rani, atau kamu yang duduk di baris ketiga">
+      </div>
+      <div class="field">
+        <label for="msg">Pesanmu</label>
+        <textarea id="msg" maxlength="280" placeholder="Tulis apa yang selama ini kamu simpan sendiri..."></textarea>
+        <span class="count" id="count">0 / 280</span>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="song">Judul lagu</label>
+          <input id="song" maxlength="80" placeholder="mis. Hati-Hati di Jalan">
+        </div>
+        <div class="field">
+          <label for="artist">Penyanyi <span class="hint">(opsional)</span></label>
+          <input id="artist" maxlength="60" placeholder="mis. Tulus">
+        </div>
+      </div>
+      <div class="field">
+        <label for="link">Link lagu <span class="hint">(opsional, dari YouTube atau Spotify)</span></label>
+        <input id="link" type="url" inputmode="url" maxlength="200" placeholder="https://open.spotify.com/track/... atau https://youtu.be/...">
+      </div>
+      <div class="actions">
+        <button class="primary" id="send" type="submit">Kirim lewat lagu</button>
+        <button class="ghost" id="copy" type="button">Salin teks kartu</button>
+      </div>
+      <p class="status" id="status" role="status" aria-="polite"></p>
+    </form>
+
+    <aside class="preview" aria-label="Pratinjau kartu">
+      <h2>Pratinjau</h2>
+      <div id="previewSlot"></div>
+      <span class="eg">Teks abu-abu di kartu hanyalah contoh sampai kamu mengetik.</span>
+    </aside>
+  </div>
+
+  <section class="wall" aria-labelledby="wallTitle">
+    <div class="wallhead">
+      <h2 id="wallTitle">Dinding pesan</h2>
+      <div class="field">
+        <label for="find">Cari pesan untuk namamu</label>
+        <input id="find" type="search" maxlength="40" placeholder="ketik nama...">
+      </div>
+    </div>
+    <p class="note" id="wallNote"></p>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <footer>Pesan bersifat anonim dan terlihat oleh semua orang yang membuka halaman ini. Jangan menulis data pribadi atau kata-kata yang menyakiti orang lain.</footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var els = { to: $("to"), msg: $("msg"), song: $("song"), artist: $("artist"), link: $("link"), count: $("count"),
+    send: $("send"), copy: $("copy"), status: $("status"), slot: $("previewSlot"), grid: $("grid"),
+    find: $("find"), note: $("wallNote"), form: $("form") };
+
+  var LS = "ltt-local-v1";
+  var db = null, user = null, canDelete = false, col = null;
+  var items = [];          // dokumen dari db atau lokal
+  var localItems = [];
+  var lastSent = 0;
+
+  try { localItems = JSON.parse(localStorage.getItem(LS) || "[]"); } catch (e) { localItems = []; }
+
+  function clean(s, n) { return String(s || "").replace(/\s+\n/g, "\n").trim().slice(0, n); }
+  function setStatus(t, cls) { els.status.textContent = t || ""; els.status.className = "status " + (cls || ""); }
+
+  function discSvg() {
+    var ns = "http://www.w3.org/2000/svg";
+    var s = document.createElementNS(ns, "svg"); s.setAttribute("viewBox", "0 0 100 100"); s.setAttribute("aria-hidden", "true");
+    function c(r, fill, stroke, w) {
+      var e = document.createElementNS(ns, "circle"); e.setAttribute("cx", 50); e.setAttribute("cy", 50); e.setAttribute("r", r);
+      e.setAttribute("fill", fill); if (stroke) { e.setAttribute("stroke", stroke); e.setAttribute("stroke-width", w || 1); } return e;
+    }
+    s.appendChild(c(48, "var(--disc)"));
+    s.appendChild(c(40, "none", "var(--disc-groove)", 1)); s.appendChild(c(33, "none", "var(--disc-groove)", 1)); s.appendChild(c(26, "none", "var(--disc-groove)", 1));
+    s.appendChild(c(16, "var(--accent)")); s.appendChild(c(3, "var(--bg)"));
+    var g = document.createElementNS(ns, "path"); g.setAttribute("d", "M50 8 A42 42 0 0 1 92 50"); g.setAttribute("fill", "none"); g.setAttribute("stroke", "var(--surface)"); g.setAttribute("stroke-opacity", ".35"); g.setAttribute("stroke-width", "2"); g.setAttribute("stroke-linecap", "round");
+    s.appendChild(g);
+    return s;
+  }
+
+  function ago(ts) {
+    if (!ts) return "";
+    var d = (Date.now() - ts) / 1000, rtf;
+    try { rtf = new Intl.RelativeTimeFormat("id", { numeric: "auto" }); } catch (e) { return ""; }
+    if (d < 60) return "baru saja";
+    if (d < 3600) return rtf.format(-Math.round(d / 60), "minute");
+    if (d < 86400) return rtf.format(-Math.round(d / 3600), "hour");
+    return rtf.format(-Math.round(d / 86400), "day");
+  }
+
+  function parseLink(raw) {
+    raw = String(raw || "").trim();
+    if (!raw) return null;
+    var m = raw.match(/^spotify:track:([A-Za-z0-9]{22})$/);
+    if (m) return { p: "sp", id: m[1] };
+    var u;
+    try { u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw); } catch (e) { return null; }
+    var h = u.hostname.replace(/^(www|m)\./, "");
+    if (h === "youtu.be") { m = u.pathname.match(/^\/([\w-]{11})/); return m ? { p: "yt", id: m[1] } : null; }
+    if (h === "youtube.com" || h === "music.youtube.com") {
+      var v = u.searchParams.get("v");
+      if (v && /^[\w-]{11}$/.test(v)) return { p: "yt", id: v };
+      m = u.pathname.match(/^\/(?:shorts|embed|)\/([\w-]{11})/);
+      return m ? { p: "yt", id: m[1] } : null;
+    }
+    if (h === "open.spotify.com") { m = u.pathname.match(/\/track\/([A-Za-z0-9]{22})/); return m ? { p: "sp", id: m[1] } : null; }
+    return null;
+  }
+
+  function cleanEmbed(e) {
+    if (!e || typeof e !== "object") return null;
+    if (e.p === "yt" && /^[\w-]{11}$/.test(String(e.id))) return { p: "yt", id: String(e.id) };
+    if (e.p === "sp" && /^[A-Za-z0-9]{22}$/.test(String(e.id))) return { p: "sp", id: String(e.id) };
+    return null;
+  }
+
+  function embedUrl(e) {
+    return e.p === "yt" ? "https://www.youtube.com/watch?v=" + e.id : "https://open.spotify.com/track/" + e.id;
+  }
+
+  function appendMedia(body, data) {
+    var emb = cleanEmbed(data.embed);
+    var q = [data.song, data.artist].filter(Boolean).join(" ");
+    if (!emb && !q) return;
+    var links = document.createElement("div"); links.className = "links";
+    var holder = document.createElement("div"); holder.className = "player";
+    if (emb) {
+      var play = document.createElement("button"); play.type = "button"; play.className = "primary mini"; play.textContent = "▶ Putar lagu";
+      play.addEventListener("click", function () {
+        if (holder.firstChild) { holder.replaceChildren(); play.textContent = "▶ Putar lagu"; return; }
+        var f = document.createElement("iframe");
+        f.className = "frame " + emb.p;
+        f.src = emb.p === "yt" ? "https://www.youtube.com/embed/" + emb.id + "?autoplay=1&rel=0&playsinline=1" : "https://open.spotify.com/embed/track/" + emb.id;
+        f.allow = "autoplay; encrypted-media; fullscreen";
+        f.title = "Pemutar lagu"; f.loading = "lazy"; f.referrerPolicy = "strict-origin-when-cross-origin";
+        holder.appendChild(f); play.textContent = "Tutup pemutar";
+      });
+      links.appendChild(play);
+    }
+    function anchor(text, href) {
+      var a = document.createElement("a"); a.className = "ghost mini linkbtn"; a.textContent = text; a.href = href;
+      a.target = "_blank"; a.rel = "noopener noreferrer"; links.appendChild(a);
+    }
+    var enc = encodeURIComponent(q);
+    anchor("Buka di Spotify", emb && emb.p === "sp" ? embedUrl(emb) : "https://open.spotify.com/search/" + enc);
+    anchor("Buka di YouTube", emb && emb.p === "yt" ? embedUrl(emb) : "https://www.youtube.com/results?search_query=" + enc);
+    body.appendChild(links); body.appendChild(holder);
+  }
+
+  function makeCard(data, opts) {
+    opts = opts || {};
+    var card = document.createElement("article"); card.className = "card";
+    var top = document.createElement("div"); top.className = "top";
+    var disc = document.createElement("div"); disc.className = "disc"; disc.appendChild(discSvg());
+    var song = document.createElement("div"); song.className = "song";
+    var b = document.createElement("b"); b.textContent = data.song || "Judul lagu";
+    var sp = document.createElement("span"); sp.textContent = data.artist || "Penyanyi";
+    if (opts.example && !data.song) { b.style.color = "var(--muted)"; }
+    if (opts.example && !data.artist) { sp.style.opacity = ".7"; }
+    song.appendChild(b); song.appendChild(sp); top.appendChild(disc); top.appendChild(song);
+    var body = document.createElement("div"); body.className = "body";
+    var to = document.createElement("div"); to.className = "to"; to.textContent = "Untuk " + (data.to || "seseorang");
+    if (opts.example && !data.to) to.style.opacity = ".6";
+    var m = document.createElement("p"); m.className = "msg"; m.textContent = data.msg || "Kata-kata yang tak pernah sempat kamu ucapkan akan muncul di sini.";
+    if (opts.example && !data.msg) m.style.color = "var(--muted)";
+    body.appendChild(to); body.appendChild(m);
+    appendMedia(body, data);
+    if (!opts.example) {
+      var meta = document.createElement("div"); meta.className = "meta";
+      var t = document.createElement("span"); t.textContent = (data.local ? "hanya di perangkat ini · " : "") + ago(data.ts);
+      meta.appendChild(t);
+      if (canDelete && data.id && !data.local) {
+        var del = document.createElement("button"); del.type = "button"; del.className = "ghost mini"; del.textContent = "Hapus";
+        del.addEventListener("click", function () {
+          del.disabled = true;
+          col.doc(data.id).delete().catch(function () { del.disabled = false; });
+        });
+        meta.appendChild(del);
+      }
+      body.appendChild(meta);
+    }
+    card.appendChild(top); card.appendChild(body);
+    return card;
+  }
+
+  function currentDraft() {
+    var raw = clean(els.link.value, 200), emb = parseLink(raw);
+    return { to: clean(els.to.value, 40), msg: clean(els.msg.value, 280), song: clean(els.song.value, 80), artist: clean(els.artist.value, 60), embed: emb, linkBad: !!raw && !emb };
+  }
+
+  function renderPreview() {
+    els.count.textContent = els.msg.value.length + " / 280";
+    els.slot.replaceChildren(makeCard(currentDraft(), { example: true }));
+  }
+
+  function renderWall() {
+    var q = clean(els.find.value, 40).toLowerCase();
+    var all = items.concat(localItems.map(function (x) { return Object.assign({ local: true }, x); }))
+      .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (q) all = all.filter(function (x) { return String(x.to || "").toLowerCase().indexOf(q) !== -1; });
+    els.grid.replaceChildren();
+    if (!all.length) {
+      var e = document.createElement("div"); e.className = "empty";
+      e.textContent = q ? "Belum ada pesan untuk \"" + els.find.value.trim() + "\"." : "Belum ada pesan. Jadilah yang pertama mengirim lagu.";
+      els.grid.appendChild(e); return;
+    }
+    all.forEach(function (x) { els.grid.appendChild(makeCard(x)); });
+  }
+
+  function cardText(d) {
+    return "Untuk " + (d.to || "seseorang") + ":\n\n" + d.msg + "\n\n♪ " + d.song + (d.artist ? " – " + d.artist : "") + (d.embed ? "\n" + embedUrl(d.embed) : "");
+  }
+
+  function validate(d) {
+    if (!d.msg) return "Tulis pesanmu dulu.";
+    if (!d.song) return "Isi judul lagunya.";
+    if (d.linkBad) return "Link belum dikenali. Tempel link lagu dari YouTube atau Spotify, atau kosongkan.";
+    return "";
+  }
+
+  els.form.addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var d = currentDraft(), err = validate(d);
+    if (err) { setStatus(err, "warn"); return; }
+    if (Date.now() - lastSent < 8000) { setStatus("Tunggu sebentar sebelum mengirim lagi.", "warn"); return; }
+    els.send.disabled = true; setStatus("Mengirim...", "");
+    var doc = { to: d.to, msg: d.msg, song: d.song, artist: d.artist, ts: Date.now() };
+    if (d.embed) doc.embed = d.embed;
+    var shared = false;
+    if (col) {
+      try { await col.add(doc); shared = true; } catch (e) { shared = false; }
+    }
+    if (!shared) {
+      localItems.unshift(doc);
+      try { localStorage.setItem(LS, JSON.stringify(localItems.slice(0, 50))); } catch (e) {}
+      renderWall();
+      setStatus(col ? "Pesan belum bisa dikirim ke dinding bersama, jadi disimpan di perangkat ini saja." : "Pesan disimpan di perangkat ini. Dinding bersama belum tersedia di tampilan ini.", "warn");
+    } else {
+      setStatus("Terkirim. Pesanmu sudah ada di dinding.", "ok");
+    }
+    lastSent = Date.now();
+    els.msg.value = ""; els.to.value = ""; els.song.value = ""; els.artist.value = ""; els.link.value = "";
+    renderPreview(); els.send.disabled = false;
+  });
+
+  els.copy.addEventListener("click", function () {
+    var d = currentDraft(), err = validate(d);
+    if (err) { setStatus(err, "warn"); return; }
+    var text = cardText(d);
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      setStatus(ok ? "Teks kartu disalin." : "Salin manual: blok teks pesanmu di kolom.", ok ? "ok" : "warn");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { setStatus("Teks kartu disalin. Tempel di story atau chat.", "ok"); }, fallback);
+    } else fallback();
+  });
+
+  ["input"].forEach(function (evn) {
+    [els.to, els.msg, els.song, els.artist, els.link].forEach(function (el) { el.addEventListener(evn, renderPreview); });
+    els.find.addEventListener(evn, renderWall);
+  });
+
+  renderPreview(); renderWall();
+
+  // kemampuan bersama (opsional): halaman tetap jalan tanpa ini
+  (async function () {
+    try {
+      var cl = window.claude;
+      if (!cl || !cl.use) { els.note.textContent = "Dinding bersama tidak tersedia di tampilan ini. Pesanmu hanya tersimpan di perangkat."; return; }
+      var res = await Promise.all([cl.use("db"), cl.use("user")]);
+      db = res[0]; user = res[1];
+      if (!db) { els.note.textContent = "Masuk dengan akun untuk melihat dan mengirim ke dinding bersama. Sementara ini pesanmu hanya tersimpan di perangkat."; return; }
+      try { canDelete = !!(user && await user.canEdit()); } catch (e) { canDelete = false; }
+      col = db.collection("pesan");
+      els.note.textContent = "Memuat pesan...";
+      var timer = setTimeout(function () { els.note.textContent = "Dinding belum bisa dijangkau. Data yang tampil mungkin belum terbaru."; }, 10000);
+      col.orderBy("ts", "desc").limit(200).onSnapshot(function (snap) {
+        if (!snap.metadata.fromCache) { clearTimeout(timer); els.note.textContent = ""; }
+        items = snap.docs.map(function (d) { var x = d.data() || {}; return { id: d.id, to: String(x.to || ""), msg: String(x.msg || ""), song: String(x.song || ""), artist: String(x.artist || ""), embed: cleanEmbed(x.embed), ts: Number(x.ts) || 0 }; });
+        renderWall();
+      }, function () { clearTimeout(timer); els.note.textContent = "Dinding bersama tidak bisa dibuka sekarang."; });
+    } catch (e) { els.note.textContent = "Dinding bersama tidak tersedia. Pesanmu hanya tersimpan di perangkat."; }
+  })();
+})();
+</script>
+
+</body>
+</html>
